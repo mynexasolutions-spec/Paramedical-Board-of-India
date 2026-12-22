@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { enrollmentLookupValues, normalizeEnrollmentNo } from "@/lib/normalize-enrollment";
 import { getRegistrationCertificateData } from "@/lib/registration-certificate-data";
 import { normalizeDob } from "@/lib/normalize-dob";
 
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const enrollmentNo = enrollment_no.trim();
+    const enrollmentNo = normalizeEnrollmentNo(enrollment_no);
     const dob = normalizeDob(date_of_birth);
 
     if (!enrollmentNo || !dob || enrollmentNo.length > 40 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
     const { data: reg, error: regError } = await supabaseAdmin
       .from("student_registrations")
       .select("id")
-      .eq("enrollment_no", enrollmentNo)
+      .in("enrollment_no", enrollmentLookupValues(enrollmentNo))
       .eq("dob", dob)
       .maybeSingle();
 

@@ -149,8 +149,8 @@ export default function PublicRegistrationCertificatePage() {
                     required
                     maxLength={40}
                     value={enrollmentNo}
-                    onChange={(e) => setEnrollmentNo(e.target.value)}
-                    placeholder="e.g. IPMB012401"
+                    onChange={(e) => setEnrollmentNo(e.target.value.toUpperCase())}
+                    placeholder="e.g. IPMBOI262701"
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#143E66] focus:border-transparent transition-all uppercase"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">Enter your enrollment number (e.g. IPMB...).</p>

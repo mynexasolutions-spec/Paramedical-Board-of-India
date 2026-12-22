@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyAdminToken, ADMIN_COOKIE_NAME } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { parseRollNo } from "@/lib/normalize-enrollment";
 
 export async function PATCH(
   request: NextRequest,
@@ -68,9 +69,13 @@ export async function PATCH(
   }
 
   if (roll_no !== undefined) {
-    const trimmedRoll = typeof roll_no === "string" ? roll_no.trim() : "";
+    // Always saved in capitals: the public result search is case-sensitive.
+    const trimmedRoll = parseRollNo(roll_no);
     if (!trimmedRoll) {
-      return NextResponse.json({ error: "Roll number cannot be empty" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Roll number is required and can only have letters, digits and / _ -" },
+        { status: 400 }
+      );
     }
 
     // Check uniqueness across both 1st year and 2nd year roll numbers (excluding self)

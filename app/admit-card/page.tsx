@@ -215,8 +215,8 @@ export default function PublicAdmitCardLookupPage() {
                       type="text"
                       required
                       value={registrationNo}
-                      onChange={(e) => setRegistrationNo(e.target.value)}
-                      placeholder="e.g. IPMB012401"
+                      onChange={(e) => setRegistrationNo(e.target.value.toUpperCase())}
+                      placeholder="e.g. IPMBOI262701"
                       className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#143E66] focus:border-transparent transition-all uppercase"
                     />
                   </div>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { enrollmentLookupValues, normalizeEnrollmentNo } from "@/lib/normalize-enrollment";
 import { getAdmitCardData } from "@/lib/admit-card-data";
 
 function normalizeDob(dobInput: string): string {
@@ -27,7 +28,7 @@ function normalizeDob(dobInput: string): string {
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const enrollment_no = (body.enrollment_no || body.registration_no || "").trim();
+  const enrollment_no = normalizeEnrollmentNo(String(body.enrollment_no || body.registration_no || ""));
   const { date_of_birth, year } = body;
 
   if (!enrollment_no || !date_of_birth) {
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   const { data: reg, error: regError } = await supabaseAdmin
     .from("student_registrations")
     .select("id, exam_session_id, exam_session_id_2nd_year, roll_no, roll_no_2nd_year, admit_card_generated_at, admit_card_2nd_year_generated_at")
-    .eq("enrollment_no", enrollment_no)
+    .in("enrollment_no", enrollmentLookupValues(enrollment_no))
     .eq("dob", normalizedDob)
     .maybeSingle();
 

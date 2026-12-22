@@ -14,13 +14,9 @@ ALTER TABLE student_registrations
   ADD COLUMN IF NOT EXISTS noc_issued_at timestamptz,
   ADD COLUMN IF NOT EXISTS reg_cert_hindi jsonb;
 
--- Students who could already download the NOC keep it (it used to follow the registration number).
--- The admin can now withdraw either document on its own from the application page.
-UPDATE student_registrations
-   SET noc_suffix = reg_cert_suffix,
-       noc_issued_at = reg_cert_issued_at
- WHERE noc_suffix IS NULL
-   AND reg_cert_suffix IS NOT NULL;
+-- The one-time copy of reg_cert_suffix into noc_suffix (for students who already had both) was run in December 2026
+-- and has been removed from this file. Running it again would issue a NOC to every student who was given only the
+-- Registration Certificate. A NOC must be issued only by the admin, from the application page.
 
 -- Each NOC number can be used for one student only (case-insensitive).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_sr_noc_suffix

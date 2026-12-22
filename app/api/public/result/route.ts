@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { parseRollNo } from "@/lib/normalize-enrollment";
 import { getResultData, isCourseResultsReleased } from "@/lib/result-data";
 
 function normalizeDob(dobInput: string): string {
@@ -27,12 +28,20 @@ function normalizeDob(dobInput: string): string {
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { roll_no, date_of_birth, year } = body;
+  const { roll_no: rawRollNo, date_of_birth, year } = body;
 
-  if (!roll_no || !date_of_birth) {
+  if (!rawRollNo || !date_of_birth) {
     return NextResponse.json(
       { error: "Roll Number and Date of Birth are both required" },
       { status: 400 }
+    );
+  }
+
+  const roll_no = parseRollNo(rawRollNo);
+  if (!roll_no) {
+    return NextResponse.json(
+      { error: "Result not available. Please check your Roll Number and Date of Birth." },
+      { status: 404 }
     );
   }
 
@@ -55,9 +64,9 @@ export async function POST(req: NextRequest) {
 
   // Determine which field the roll number actually matched
   let matchedYear = null;
-  if (reg.roll_no && reg.roll_no.trim() === roll_no.trim()) {
+  if (reg.roll_no && reg.roll_no.trim() === roll_no) {
     matchedYear = 1;
-  } else if (reg.roll_no_2nd_year && reg.roll_no_2nd_year.trim() === roll_no.trim()) {
+  } else if (reg.roll_no_2nd_year && reg.roll_no_2nd_year.trim() === roll_no) {
     matchedYear = 2;
   }
 

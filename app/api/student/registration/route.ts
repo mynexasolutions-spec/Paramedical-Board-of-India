@@ -3,6 +3,9 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { registrationSchema } from '@/lib/validations/registration';
 import { verifyToken, COOKIE_NAME } from '@/lib/auth';
 import { isEmailVerified } from '@/lib/otp';
+import { enrollmentSeriesPrefixes, nextEnrollmentNo } from '@/lib/normalize-enrollment';
+
+const MAX_NUMBER_ATTEMPTS = 5;
 
 function extractSessionDigits(academicSession: string): string {
   const matches = academicSession.match(/\d{4}/g);
@@ -46,47 +49,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Lookup college_code for formatted registration_no
-    const { data: college } = await supabaseAdmin
-      .from('colleges')
-      .select('college_code')
-      .eq('id', session.college_id)
-      .single();
-
-    const rawCollegeCode = college?.college_code ? String(college.college_code).trim() : '01';
-    const collegeCode = rawCollegeCode.padStart(2, '0').slice(-2);
     const sessDigits = extractSessionDigits(parsed.data.academic_session);
-    const prefix = `IPMB${collegeCode}${sessDigits}`;
 
-    // Get next sequence for this college and session
-    const { data: latestReg } = await supabaseAdmin
-      .from('student_registrations')
-      .select('enrollment_no')
-      .like('enrollment_no', `${prefix}%`)
-      .order('enrollment_no', { ascending: false })
-      .limit(1);
+    const insertWithNextNumber = async () => {
+      // All colleges share one series per session. The newest rows always include the highest serial.
+      const { data: existing, error: seriesError } = await supabaseAdmin
+        .from('student_registrations')
+        .select('enrollment_no')
+        .or(enrollmentSeriesPrefixes(sessDigits).map((p) => `enrollment_no.like.${p}*`).join(','))
+        .order('created_at', { ascending: false })
+        .limit(1000);
 
-    let nextSeq = 1;
-    if (latestReg && latestReg.length > 0 && (latestReg[0] as any).enrollment_no) {
-      const lastSeqStr = (latestReg[0] as any).enrollment_no.slice(prefix.length);
-      const parsedSeq = parseInt(lastSeqStr, 10);
-      if (!isNaN(parsedSeq)) {
-        nextSeq = parsedSeq + 1;
-      }
+      if (seriesError) return { data: null, error: seriesError };
+
+      return supabaseAdmin
+        .from('student_registrations')
+        .insert({
+          ...parsed.data,
+          email: normalizedEmail,
+          college_id: session.college_id,
+          enrollment_no: nextEnrollmentNo(sessDigits, (existing ?? []).map((r) => String(r.enrollment_no))),
+        })
+        .select()
+        .single();
+    };
+
+    let { data, error } = await insertWithNextNumber();
+    // Two colleges submitting at the same moment can pick the same number: the second one takes the next.
+    for (
+      let attempt = 1;
+      attempt < MAX_NUMBER_ATTEMPTS && error?.code === '23505' && /enrollment_no|registration_no/.test(error.message);
+      attempt++
+    ) {
+      ({ data, error } = await insertWithNextNumber());
     }
-
-    const enrollment_no = `${prefix}${String(nextSeq).padStart(2, '0')}`;
-
-    const { data, error } = await supabaseAdmin
-      .from('student_registrations')
-      .insert({
-        ...parsed.data,
-        email: normalizedEmail,
-        college_id: session.college_id,
-        enrollment_no,
-      })
-      .select()
-      .single();
 
     if (error) {
       console.error('Supabase insert error:', error);
